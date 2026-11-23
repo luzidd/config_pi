@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { renderContext } from "./debugdump/render.ts";
 import { copyToClipboard, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 export default function debugDump(pi: ExtensionAPI, copy: (text: string) => Promise<void> = copyToClipboard): void {
@@ -36,30 +37,35 @@ export default function debugDump(pi: ExtensionAPI, copy: (text: string) => Prom
   });
 
   for (const [command, description] of [
-    ["dump-context", "Dump the full active session branch with the last model-bound context"],
+    ["dump-context", "Show readable last model input with resolved system prompt sections"],
+    ["dump-session", "Dump JSON of the full active session branch with the last model-bound context"],
     ["dump-request", "Dump the full active session branch with the last provider request"],
   ] as const) {
     pi.registerCommand(command, {
       description,
       handler: async (args, ctx) => {
         await ctx.waitForIdle();
-        const snapshot = command === "dump-context" ? contextSnapshot : requestSnapshot;
-        if (command === "dump-request" && snapshot === undefined) {
-          ctx.ui.notify("No provider request captured in this session yet.", "warning");
+        const snapshot = command === "dump-request" ? requestSnapshot : contextSnapshot;
+        if (command !== "dump-session" && snapshot === undefined) {
+          ctx.ui.notify(command === "dump-request"
+            ? "No provider request captured in this session yet."
+            : "No model input captured in this session yet. Send a message first.", "warning");
           return;
         }
 
         let dump: string;
         try {
           const transcript = ctx.sessionManager.getBranch();
-          if (command === "dump-context" && snapshot === undefined && transcript.length === 0) {
+          if (command === "dump-session" && snapshot === undefined && transcript.length === 0) {
             ctx.ui.notify("No context or transcript captured in this session yet.", "warning");
             return;
           }
           const currentSystemPrompt = ctx.getSystemPrompt();
-          dump = JSON.stringify(command === "dump-context"
-            ? { modelBoundContext: snapshot === undefined ? null : JSON.parse(snapshot), currentSystemPrompt, transcript }
-            : { providerRequest: JSON.parse(snapshot ?? "null"), currentSystemPrompt, transcript }, null, 2);
+          dump = command === "dump-context"
+            ? renderContext(JSON.parse(snapshot!))
+            : JSON.stringify(command === "dump-session"
+              ? { modelBoundContext: snapshot === undefined ? null : JSON.parse(snapshot), currentSystemPrompt, transcript }
+              : { providerRequest: JSON.parse(snapshot ?? "null"), currentSystemPrompt, transcript }, null, 2);
         } catch (error) {
           ctx.ui.notify(`Could not collect ${command}: ${error instanceof Error ? error.message : String(error)}`, "error");
           return;

@@ -24,6 +24,9 @@ curl -fsSL https://pi.dev/install.sh | sh
 ```
 
 The repository installer intentionally does not install or update the CLI.
+It also does not apply package patches. Both installation and dry-run output
+list tracked patch guides under `patches/`, with their separate check/apply
+instructions. This reminder does not check whether a patch is already applied.
 
 ## Review and install the configuration
 
@@ -35,9 +38,10 @@ and `contents/AGENTS.md/default.md` first. Preview every filesystem action:
 ```
 
 The installer requires a Git checkout. It copies the current global instructions
-from `contents/AGENTS.md/default.md`, `contents/todo.json`, and only tracked,
-regular files under `contents/extensions/`, `contents/prompts/`, and
-`contents/skills/`; it merges `contents/settings.json`, `contents/mcp.json`, and
+from `contents/AGENTS.md/default.md`, `contents/todo.json`,
+`contents/system-append-defaults.json`, and only tracked, regular files under
+`contents/extensions/`, `contents/prompts/`, `contents/skills/`, and
+`contents/system-appends/`; it merges `contents/settings.json`, `contents/mcp.json`, and
 `contents/mcp-adapter.json`.
 Catalogs under `contents/AGENTS.md/` and `contents/SYSTEM/` are not bulk-installed. Untracked
 files (including ignored `contents/auth.json`) are not installed. Install into
@@ -84,6 +88,37 @@ pi install npm:pi-mcp-adapter@7.0.1
 
 Run `/reload` in an active session. On first use, run `/login` to configure a
 model provider.
+
+## System appends
+
+`extensions/system_appends.ts` reads plain Markdown from
+`<agent-dir>/system-appends/`. ADHD is an ordinary append, not a special case.
+
+- `/system-appends` opens a picker. Enter toggles the selected entry;
+  Shift+↑/↓ moves it in the prompt order. Esc closes the picker.
+  Changes save immediately, and selection stays on the same entry.
+- `/system-appends adhd` toggles `adhd.md` directly.
+- `/system-appends list` displays the current session's selections.
+
+Changes apply on the next message. Enabled files become separate named system
+prompt sections, in array order, so Pi can patch only changed sections.
+Filenames must match `[a-z0-9][a-z0-9_-]*.md`; nested paths are not supported.
+
+New sessions snapshot `<cwd>/.pi/system-append-defaults.json` (trusted projects
+only), otherwise `<agent-dir>/system-append-defaults.json`, otherwise an empty
+list. Defaults use this format:
+
+```json
+{"appends": [{"file": "adhd.md", "enabled": true}]}
+```
+
+Selections persist in `<agent-dir>/system-append-state/<session-id>.json`.
+Resumed sessions keep their selections; forks/clones inherit the parent's saved
+state and then change independently. New files appear disabled at the end.
+Missing enabled files produce warnings; malformed configuration is reported,
+not overwritten. Session state is machine-local and is not installed or synced.
+The repository defaults enable ADHD and the nine working-rule appends for new
+sessions. Each working-rule section is a separate file, in its original order.
 
 ## MCP servers
 
@@ -324,13 +359,15 @@ decide which path is worth changing.
 
 ### Debug dumps
 
-`contents/extensions/debugdump.ts` provides two on-demand commands:
+`contents/extensions/debugdump.ts` provides three on-demand commands:
 
 | Command | Output |
 | --- | --- |
-| `/dump-context` | Copy JSON containing the last model-bound context (if available) and the complete active session branch, including replies generated after that request. |
+| `/dump-context` | Copy readable text of the last captured model input: effective system prompt, available tools, and role-labelled conversation. System patches are resolved; non-text content is marked. This is a semantic view, not the exact provider wire format. |
+| `/dump-session` | Copy JSON containing the last model-bound context (if available) and the complete active session branch, including replies generated after that request. |
 | `/dump-request` | Copy JSON containing the last provider-specific request payload and the complete active session branch. |
-| `/dump-context /path/to/context.json` | Save that JSON to the given path instead. |
+| `/dump-context ./context.txt` | Save the readable view to a text file. |
+| `/dump-session ./session.json` | Save the session JSON to a file. |
 | `/dump-request ./request.json` | Save that JSON relative to the current working directory. |
 
 No dump is written automatically. Explicit file paths must have an existing

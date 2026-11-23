@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 
-const installer = resolve("scripts/install.sh");
+import { prepareInstallerRepo } from "./helpers/installer-fixture.ts";
 
 test("installer copies only tracked files and leaves local credentials untouched", async () => {
   const root = await mkdtemp(join(tmpdir(), "pi-install-test-"));
@@ -15,10 +15,7 @@ test("installer copies only tracked files and leaves local credentials untouched
     for (const dir of ["scripts", "contents/AGENTS.md", "contents/SYSTEM", "contents/extensions", "contents/prompts", "contents/skills"]) {
       await mkdir(join(repo, dir), { recursive: true });
     }
-    await copyFile(installer, join(repo, "scripts/install.sh"));
-    await copyFile(resolve("scripts/merge-settings.mjs"), join(repo, "scripts/merge-settings.mjs"));
-    await copyFile(resolve("contents/mcp.json"), join(repo, "contents/mcp.json"));
-    await copyFile(resolve("contents/mcp-adapter.json"), join(repo, "contents/mcp-adapter.json"));
+    await prepareInstallerRepo(repo);
     await writeFile(join(repo, ".gitignore"), "contents/auth.json\ncontents/.env\n");
     await writeFile(join(repo, "contents/settings.json"), JSON.stringify({ theme: "dark", enabledModels: ["zai/glm-5.3"], modelThinkingLevels: { "zai/glm-5.3": "high" }, lastChangelogVersion: "ignored" }));
     await writeFile(join(repo, "contents/AGENTS.md/default.md"), "default global instructions");
@@ -42,11 +39,11 @@ test("installer copies only tracked files and leaves local credentials untouched
 
     const script = join(repo, "scripts/install.sh");
     const preview = execFileSync("bash", [script, "--dry-run", "--target", target], { encoding: "utf8" });
-    assert.match(preview, /preview: 8 file\(s\) installed, 0 backup\(s\) created/);
+    assert.match(preview, /preview: 9 file\(s\) installed, 0 backup\(s\) created/);
     assert.doesNotMatch(preview, /auth\.json|\.env|untracked|\.gitkeep|special\.md/);
 
     const output = execFileSync("bash", [script, "--target", target], { encoding: "utf8" });
-    assert.match(output, /done: 8 file\(s\) installed, 0 backup\(s\) created/);
+    assert.match(output, /done: 9 file\(s\) installed, 0 backup\(s\) created/);
     // Every file line names its state, and the run closes with the installed list.
     assert.match(output, /installing: AGENTS\.md \| installed/);
     assert.match(output, /installing: settings\.json \| installed \(merge /);
@@ -92,10 +89,7 @@ test("settings merge preserves local model choices and unrelated packages", asyn
   };
   try {
     for (const dir of ["scripts", "contents/AGENTS.md", "contents/extensions", "contents/prompts", "contents/skills"]) await mkdir(join(repo, dir), { recursive: true });
-    await copyFile(installer, join(repo, "scripts/install.sh"));
-    await copyFile(resolve("scripts/merge-settings.mjs"), join(repo, "scripts/merge-settings.mjs"));
-    await copyFile(resolve("contents/mcp.json"), join(repo, "contents/mcp.json"));
-    await copyFile(resolve("contents/mcp-adapter.json"), join(repo, "contents/mcp-adapter.json"));
+    await prepareInstallerRepo(repo);
     await writeFile(join(repo, "contents/settings.json"), JSON.stringify(source));
     await writeFile(join(repo, "contents/AGENTS.md/default.md"), "default global instructions");
     await writeFile(join(repo, "contents/todo.json"), "{}");
@@ -113,7 +107,7 @@ test("settings merge preserves local model choices and unrelated packages", asyn
     await assert.rejects(readdir(`${target}.backups`), { code: "ENOENT" });
 
     const output = execFileSync("bash", [script, "--target", target], { encoding: "utf8" });
-    assert.match(output, /6 file\(s\) installed, 1 backup\(s\) created/);
+    assert.match(output, /7 file\(s\) installed, 1 backup\(s\) created/);
     const settings = JSON.parse(await readFile(join(target, "settings.json"), "utf8"));
     assert.equal(settings.theme, "dark");
     assert.equal(settings.steeringMode, "all");
@@ -145,10 +139,7 @@ test("invalid destination settings abort before any managed file changes", async
   const target = join(root, "agent");
   try {
     for (const dir of ["scripts", "contents/AGENTS.md", "contents/extensions", "contents/prompts", "contents/skills"]) await mkdir(join(repo, dir), { recursive: true });
-    await copyFile(installer, join(repo, "scripts/install.sh"));
-    await copyFile(resolve("scripts/merge-settings.mjs"), join(repo, "scripts/merge-settings.mjs"));
-    await copyFile(resolve("contents/mcp.json"), join(repo, "contents/mcp.json"));
-    await copyFile(resolve("contents/mcp-adapter.json"), join(repo, "contents/mcp-adapter.json"));
+    await prepareInstallerRepo(repo);
     await writeFile(join(repo, "contents/settings.json"), JSON.stringify({ theme: "dark" }));
     await writeFile(join(repo, "contents/AGENTS.md/default.md"), "managed rules");
     await writeFile(join(repo, "contents/todo.json"), "{}");

@@ -29,7 +29,7 @@ test("on-demand dumps include the complete active branch and keep the last reque
     sessionManager: { getBranch: () => branch },
     ui: { notify: (text: string, level: string) => notifications.push({ text, level }) },
   } as unknown as ExtensionCommandContext;
-  const contextCommand = commands.get("dump-context");
+  const contextCommand = commands.get("dump-session");
   const requestCommand = commands.get("dump-request");
   assert.ok(contextCommand);
   assert.ok(requestCommand);
@@ -38,8 +38,8 @@ test("on-demand dumps include the complete active branch and keep the last reque
   assert.match(notifications.pop()?.text ?? "", /No context or transcript/);
 
   const messages = [
-    { role: "system", content: "prompt" },
-    { role: "system", content: '<harness-message extension="harness-local-time">time</harness-message>' },
+    { role: "system", content: "prompt", timestamp: 0 },
+    { role: "system", content: '<harness-message extension="harness-local-time">time</harness-message>', timestamp: 1 },
   ];
   hooks.get("context_with_system")?.({ messages });
   hooks.get("before_provider_request")?.({ payload: { model: "example", messages: ["sent"] } });
@@ -57,6 +57,12 @@ test("on-demand dumps include the complete active branch and keep the last reque
     assert.equal(contextDump.modelBoundContext[1].content, '<harness-message extension="harness-local-time">time</harness-message>');
     assert.equal(contextDump.currentSystemPrompt, "active system prompt");
     assert.equal(contextDump.transcript.at(-1).message.content[0].text, "final answer after request");
+
+    await commands.get("dump-context")!("", ctx);
+    const readable = copied.pop() ?? "";
+    assert.match(readable, /=== EFFECTIVE SYSTEM PROMPT ===/);
+    assert.match(readable, /harness-local-time/);
+    assert.doesNotMatch(readable, /final answer after request|later mutation/);
 
     await requestCommand("", ctx);
     assert.equal(notifications.pop()?.level, "info");

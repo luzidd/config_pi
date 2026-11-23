@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFile, lstat, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import test from "node:test";
+
+import { prepareInstallerRepo } from "./helpers/installer-fixture.ts";
 
 async function createFixture(root: string, source?: Record<string, unknown>) {
   const repo = join(root, "repo");
@@ -11,10 +13,7 @@ async function createFixture(root: string, source?: Record<string, unknown>) {
   for (const dir of ["scripts", "contents/AGENTS.md", "contents/extensions", "contents/prompts", "contents/skills"]) {
     await mkdir(join(repo, dir), { recursive: true });
   }
-  await copyFile(resolve("scripts/install.sh"), join(repo, "scripts/install.sh"));
-  await copyFile(resolve("scripts/merge-settings.mjs"), join(repo, "scripts/merge-settings.mjs"));
-  await copyFile(resolve("contents/mcp.json"), join(repo, "contents/mcp.json"));
-  await copyFile(resolve("contents/mcp-adapter.json"), join(repo, "contents/mcp-adapter.json"));
+  await prepareInstallerRepo(repo);
   if (source) await writeFile(join(repo, "contents/mcp.json"), JSON.stringify(source));
   await writeFile(join(repo, "contents/settings.json"), JSON.stringify({ theme: "dark" }));
   await writeFile(join(repo, "contents/AGENTS.md/default.md"), "managed instructions");
@@ -61,7 +60,7 @@ test("MCP merge adds missing servers without changing local definitions or execu
     await assertNoInstallation(target);
 
     const output = execFileSync("bash", [script, "--target", target], { encoding: "utf8" });
-    assert.match(output, /5 file\(s\) installed, 1 backup\(s\) created/);
+    assert.match(output, /6 file\(s\) installed, 1 backup\(s\) created/);
     assert.doesNotMatch(output, /example\.com|Authorization|LOCAL_TOKEN|!touch/);
     assert.deepEqual(JSON.parse(await readFile(join(target, "mcp.json"), "utf8")), {
       ...local, mcpServers: { ...local.mcpServers, added },
@@ -157,7 +156,9 @@ test("symlinked MCP configuration is rejected without following or replacing it"
       for (const args of [["--dry-run"], []]) {
         const result = spawnSync("bash", [script, ...args, "--target", target], { encoding: "utf8" });
         assert.equal(result.status, 1);
-        assert.match(result.stderr, /mcp merge failed: .* must be a regular file/);
+        assert.match(result.stderr, location === "source"
+          ? /required source must be a regular file \(not a symlink\): contents\/mcp.json/
+          : /mcp merge failed: .* must be a regular file/);
         assert.equal((await lstat(path)).isSymbolicLink(), true);
         assert.equal(await readFile(outside, "utf8"), content);
         await assertNoInstallation(target);

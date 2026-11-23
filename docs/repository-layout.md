@@ -7,6 +7,8 @@ contents/
   AGENTS.md/       Candidate global instructions; default.md is the current baseline
   SYSTEM/          Candidate replacement system prompts (not installed by default)
   extensions/      User extensions and their tracked configuration
+  system-appends/  Selectable plain-Markdown system prompt sections
+  system-append-defaults.json  Ordered defaults for new sessions
   prompts/         Slash-command prompt templates
   skills/          Agent Skills (each skill in its own directory with SKILL.md)
   settings.json    Managed settings template; destination-local keys remain local
@@ -37,4 +39,6 @@ system prompt; the catalog is not installed. Variant selection is
 globally. See [installation](../README.md#review-and-install-the-configuration)
 for supported sources, backups, and settings ownership. The template selects
 [pi-mcp-adapter with native MCP disabled](../README.md#mcp-servers). Keep credentials and
-generated dumps out of Git.
+generated dumps out of Git. System append selections live in
+`<agent-dir>/system-append-state/` and stay machine-local; see
+[system appends](../README.md#system-appends).

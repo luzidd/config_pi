@@ -1,0 +1,14 @@
+{
+  "appends": [
+    { "file": "adhd.md", "enabled": true },
+    { "file": "existing-project-conventions.md", "enabled": true },
+    { "file": "task-completion.md", "enabled": true },
+    { "file": "maintain-momentum.md", "enabled": true },
+    { "file": "answer-the-question-asked.md", "enabled": true },
+    { "file": "verify-consequential-assumptions.md", "enabled": true },
+    { "file": "review-beyond-the-immediate-change.md", "enabled": true },
+    { "file": "check-failed-tool-calls.md", "enabled": true },
+    { "file": "format-tool-calls.md", "enabled": true },
+    { "file": "no-temporary-workarounds.md", "enabled": true }
+  ]
+}

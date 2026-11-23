@@ -156,6 +156,21 @@ install_tree() {
   done < <(git -C "$repo_root" ls-files -z -- "$source_root/")
 }
 
+# Required standalone sources are validated uniformly, including in dry runs.
+required_files=(
+  contents/AGENTS.md/default.md
+  contents/settings.json
+  contents/mcp.json
+  contents/mcp-adapter.json
+  contents/todo.json
+  contents/system-append-defaults.json
+)
+for source in "${required_files[@]}"; do
+  if [[ ! -f "$repo_root/$source" || -L "$repo_root/$source" ]]; then
+    echo "error: required source must be a regular file (not a symlink): $source" >&2
+    exit 1
+  fi
+done
 # Validate source and destination configuration before installing anything else.
 for name in settings mcp mcp-adapter; do
   node "$repo_root/scripts/merge-settings.mjs" plan \
@@ -170,6 +185,8 @@ install_file "$repo_root/contents/todo.json" "todo.json"
 install_tree contents/extensions "extensions"
 install_tree contents/prompts "prompts"
 install_tree contents/skills "skills"
+install_tree contents/system-appends "system-appends"
+install_file "$repo_root/contents/system-append-defaults.json" "system-append-defaults.json"
 
 if ((${#listed_paths[@]})); then
   if $dry_run; then
@@ -185,4 +202,18 @@ printf '%s: %d file(s) installed, %d backup(s) created\n' \
   "$($dry_run && printf 'preview' || printf 'done')" "$installed" "$backed_up"
 if ((backed_up > 0)); then
   printf 'backups: %s\n' "$backup_root"
+fi
+
+# Discover patch guides without executing package mutations or guessing state.
+patch_guides=()
+while IFS= read -r -d '' guide; do
+  [[ -f "$repo_root/$guide" && ! -L "$repo_root/$guide" ]] || continue
+  patch_guides+=("$guide")
+done < <(git -C "$repo_root" ls-files -z -- 'patches/*/README.md')
+if ((${#patch_guides[@]})); then
+  printf '\nPackage patches require separate review/application; this installer does not apply them.\n'
+  printf 'Patch state was not checked. Read each guide for check/apply commands:\n'
+  for guide in "${patch_guides[@]}"; do
+    printf '  - %s: %s\n' "$(basename -- "$(dirname -- "$guide")")" "$repo_root/$guide"
+  done
 fi

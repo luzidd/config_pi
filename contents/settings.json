@@ -2,15 +2,7 @@
   "theme": "dark",
   "outputPad": 0,
   "externalEditor": "nvim",
-  "defaultTools": [
-    "read",
-    "bash",
-    "edit",
-    "write",
-    "grep",
-    "find",
-    "ls"
-  ],
+  "defaultTools": ["read", "bash", "edit", "write", "grep", "find", "ls"],
   "defaultProjectTrust": "ask",
   "packages": [
     "npm:@gotgenes/pi-permission-system@42.2.0",
@@ -46,7 +38,8 @@
   "steeringMode": "all",
   "followUpMode": "all",
   "terminal": {
-    "showTerminalProgress": true
+    "showTerminalProgress": true,
+    "clearOnShrink": true
   },
   "showCacheMissNotices": true,
   "tuiMode": "regular",
@@ -55,8 +48,7 @@
   "fullscreenWheelScrollLines": 1,
   "defaultProvider": "openai-codex",
   "defaultModel": "gpt-6.1-sol",
-  "extensions": [
-    "-builtin:mcp"
-  ],
-  "hideThinkingBlock": false
+  "extensions": ["-builtin:mcp"],
+  "hideThinkingBlock": false,
+  "transport": "auto"
 }

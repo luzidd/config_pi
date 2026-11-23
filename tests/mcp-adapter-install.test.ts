@@ -1,18 +1,16 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFile, lstat, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 
+import { prepareInstallerRepo } from "./helpers/installer-fixture.ts";
+
 async function fixture(root: string) {
   const repo = join(root, "repo");
   const target = join(root, "agent");
-  await mkdir(join(repo, "scripts"), { recursive: true });
-  await mkdir(join(repo, "contents/AGENTS.md"), { recursive: true });
-  for (const path of ["scripts/install.sh", "scripts/merge-settings.mjs", "contents/settings.json", "contents/mcp.json", "contents/mcp-adapter.json", "contents/todo.json", "contents/AGENTS.md/default.md"]) {
-    await copyFile(resolve(path), join(repo, path));
-  }
+  await prepareInstallerRepo(repo);
   execFileSync("git", ["init", "-q", repo]);
   execFileSync("git", ["add", "--", "contents"], { cwd: repo });
   await mkdir(target);
