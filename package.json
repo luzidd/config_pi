@@ -1,0 +1,19 @@
+{
+  "name": "pi-agent-setup",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "typecheck": "bash scripts/typecheck.sh",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "check:docs": "python3 scripts/check-doc-links.py"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.6.0",
+    "@gotgenes/pi-permission-system": "42.2.0",
+    "@types/node": "26.6.2",
+    "typescript": "7.0.2"
+  }
+}

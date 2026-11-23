@@ -1,0 +1,39 @@
+{
+  "authorizerChain": [
+    "interactive-review"
+  ],
+  "permission": {
+    "*": "ask",
+    "bash": {
+      "*": "ask"
+    },
+    "edit": "ask",
+    "external_directory": "allow",
+    "find": "ask",
+    "grep": "ask",
+    "ls": "ask",
+    "mcp": "ask",
+    "path": {
+      "*": "allow",
+      "*.env": "deny",
+      "*.env.*": "deny",
+      "*.kdbx": "deny",
+      "*.key": "deny",
+      "*.p12": "deny",
+      "*.pem": "deny",
+      "*.pfx": "deny",
+      "*.secret": "deny",
+      "*.secrets": "deny",
+      "*credentials.json": "deny",
+      "*id_ed25519": "deny",
+      "*id_rsa": "deny",
+      "*secrets.json": "deny",
+      "*secrets.yaml": "deny",
+      "*secrets.yml": "deny"
+    },
+    "read": "ask",
+    "skill": "allow",
+    "todo": "allow",
+    "write": "ask"
+  }
+}

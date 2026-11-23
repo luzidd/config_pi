@@ -1,0 +1,13 @@
+{
+  "settings": {
+    "allowInstall": false,
+    "deferWithMissingMetadata": true,
+    "hostConfigDiscovery": "off",
+    "projectServers": "ask",
+    "approveTools": false,
+    "namespaceProxyTools": false,
+    "sampling": false,
+    "semanticSearch": false
+  },
+  "mcpServers": {}
+}

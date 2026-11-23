@@ -1,0 +1,5 @@
+{
+  "enabled": true,
+  "sampleIntervalMs": 250,
+  "recentSamples": 256
+}

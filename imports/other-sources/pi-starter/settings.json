@@ -1,0 +1,7 @@
+{
+  "theme": "dark",
+  "externalEditor": "nvim",
+  "defaultTools": ["read", "bash", "edit", "write"],
+  "defaultProjectTrust": "ask",
+  "enableInstallTelemetry": false
+}

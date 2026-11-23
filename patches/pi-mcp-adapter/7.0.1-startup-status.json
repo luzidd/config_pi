@@ -1,0 +1,16 @@
+{
+  "name": "pi-mcp-adapter",
+  "version": "7.0.1",
+  "patch": "7.0.1-startup-status.patch",
+  "patchSha256": "abf6925d28ce5c0f35345f00f980c9e0d299c121c6579f4f2a932623b8d6a952",
+  "files": {
+    "index.ts": {
+      "original": "b87500b4efd8ff7f89608e5000408b60bd50e360a8f7ed73f87ef2cadc85546a",
+      "patched": "77c312ac9ccea9c786c1ac3d7ff9b5c1120be74e32623fcafa8aaaec4ee001f5"
+    },
+    "mcp-status.ts": {
+      "original": "aa504b91f767b528dcaab85282ee6c8f53cb93c063f5852056fc3ad9d08b98b6",
+      "patched": "785b8214dfb847666accefd745e837a85d0a8afacc12702721217d8264fb65cc"
+    }
+  }
+}

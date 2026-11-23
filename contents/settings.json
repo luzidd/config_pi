@@ -1,0 +1,62 @@
+{
+  "theme": "dark",
+  "outputPad": 0,
+  "externalEditor": "nvim",
+  "defaultTools": [
+    "read",
+    "bash",
+    "edit",
+    "write",
+    "grep",
+    "find",
+    "ls"
+  ],
+  "defaultProjectTrust": "ask",
+  "packages": [
+    "npm:@gotgenes/pi-permission-system@42.2.0",
+    "npm:@gamaraan/todos-tool@0.3.0",
+    "npm:pi-mcp-adapter@7.0.1"
+  ],
+  "enableInstallTelemetry": false,
+  "lastChangelogVersion": "1.0.0",
+  "enabledModels": [
+    "openai-codex/gpt-6-astra",
+    "openai-codex/gpt-6-luna",
+    "opencode-go/qwen3.8-flash",
+    "opencode-go/deepseek-v4-pro",
+    "opencode-go/deepseek-v4.1-flash",
+    "opencode-go/glm-5.3",
+    "opencode-go/glm-5.3-flash",
+    "opencode-go/kimi-k3",
+    "opencode-go/qwen3.8-max",
+    "opencode-go/gpt-6-luna",
+    "zai/glm-5.3",
+    "zai/glm-5.3-flash",
+    "openai-codex/gpt-6.1-sol"
+  ],
+  "modelThinkingLevels": {
+    "openai-codex/gpt-6-sol": "medium",
+    "openai-codex/gpt-6-luna": "high",
+    "openai-codex/gpt-6-astra": "high",
+    "opencode-go/qwen3.8-flash": "high",
+    "zai/glm-5.3-flash": "high",
+    "zai/glm-5.3": "high",
+    "openai-codex/gpt-6.1-sol": "medium"
+  },
+  "steeringMode": "all",
+  "followUpMode": "all",
+  "terminal": {
+    "showTerminalProgress": true
+  },
+  "showCacheMissNotices": true,
+  "tuiMode": "regular",
+  "fullscreenExitOutput": "resume-hint",
+  "fullscreenScrollbar": "always",
+  "fullscreenWheelScrollLines": 1,
+  "defaultProvider": "openai-codex",
+  "defaultModel": "gpt-6.1-sol",
+  "extensions": [
+    "-builtin:mcp"
+  ],
+  "hideThinkingBlock": false
+}

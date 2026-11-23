@@ -1,0 +1,66 @@
+--- a/index.ts
++++ b/index.ts
+@@ -29,7 +29,7 @@
+ import { toolErrorOverride } from "./error-signal.ts";
+ import { createMcpRuntimeOwner, createOwnedUi, isAbortError, type McpRuntimeOwner } from "./runtime-owner.ts";
+ import { cleanupMaterializedBinaryResources } from "./tool-registrar.ts";
+-import { publishMcpStatusShutdown } from "./mcp-status.ts";
++import { publishDeferredMcpStatusSnapshot, publishMcpStatusShutdown } from "./mcp-status.ts";
+ import { syncNamespaceProxyTools } from "./namespace-tools.ts";
+ import { restoreSessionApprovalState } from "./session-approvals.ts";
+ import { pendingTasksFromBranch } from "./task-entries.ts";
+@@ -1783,6 +1783,7 @@
+           ? theme.fg("accent", formattedStatus)
+           : formattedStatus;
+         ctx.ui?.setStatus("mcp", styledStatus);
++        publishDeferredMcpStatusSnapshot(pi.events, config, cache);
+         return;
+       }
+       startInitialization(ctx, owner, generation, "stale_session_start");
+--- a/mcp-status.ts
++++ b/mcp-status.ts
+@@ -8,6 +8,44 @@
+ } from "./types.ts";
+ import { getFailureAgeSeconds, isServerInActiveFailureBackoff } from "./failure-backoff.ts";
+ import { describeProjectServerBlock } from "./project-server-trust.ts";
++import { isServerCacheValid, type MetadataCache } from "./metadata-cache.ts";
++import { isServerDisabled, type McpConfig } from "./types.ts";
++
++/** Describe deferred startup using existing config/cache only; never initialize a runtime. */
++export function createDeferredMcpStatusSnapshot(config: McpConfig, cache: MetadataCache | null): McpStatusSnapshot {
++  let totalTools = 0;
++  let totalResources = 0;
++  let disabledCount = 0;
++  const servers = Object.entries(config.mcpServers).map(([name, definition]): McpServerStatusSnapshot => {
++    const disabled = isServerDisabled(definition);
++    const entry = disabled ? undefined : cache?.servers[name];
++    const metadata = entry && Array.isArray(entry.tools) && isServerCacheValid(entry, definition) ? entry : undefined;
++    const toolCount = ownTools(metadata?.tools).length;
++    const resourceCount = metadata?.resources?.length ?? 0;
++    totalTools += toolCount;
++    totalResources += resourceCount;
++    if (disabled) disabledCount++;
++    return {
++      name,
++      status: disabled ? "disabled" : metadata ? "cached" : "not-connected",
++      listenState: "disconnected",
++      toolCount,
++      directToolCount: 0,
++      ...(metadata ? { resourceCount } : {}),
++      disabled,
++    };
++  });
++  return { version: MCP_STATUS_SNAPSHOT_VERSION, servers, totalTools, totalResources, connectedCount: 0, disabledCount };
++}
++
++export function publishDeferredMcpStatusSnapshot(events: McpStatusEventBus | undefined, config: McpConfig, cache: MetadataCache | null): void {
++  if (!events) return;
++  try {
++    events.emit(MCP_STATUS_EVENT, createDeferredMcpStatusSnapshot(config, cache));
++  } catch {
++    // A status consumer must not interrupt deferred session startup.
++  }
++}
+ import { ownTools } from "./tool-metadata.ts";
+ 
+ /** Build a sanitized snapshot without connecting or querying any MCP server. */

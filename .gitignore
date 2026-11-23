@@ -1,0 +1,9 @@
+node_modules/
+.env
+.env.*
+contents/auth.json
+pi-starter.zip
+.pi/request-dumps/
+.pi/pi-llm-debugging/
+imports/dumps/*
+!imports/dumps/.gitkeep
