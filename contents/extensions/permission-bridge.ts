@@ -322,11 +322,31 @@ export default function permissionBridge(pi: ExtensionAPI, configPath = join(get
       recorder.add("review.queue-wait", performance.now() - enqueuedAt);
       recorder.count("review.opened");
       try {
-        if (event.content.some((block) => block.type !== "text")) {
-          ctx.ui.notify(`${event.toolName}: non-text result withheld`, "warning");
-          return withheldResult();
-        }
         if (ctx.mode !== "tui") return withheldResult();
+        if (event.content.some((block) => block.type !== "text")) {
+          const reviewedContent = [...event.content];
+          let changed = false;
+          for (let index = 0; index < reviewedContent.length; index++) {
+            const block = reviewedContent[index];
+            if (!block || block.type !== "text" || block.text.length === 0) continue;
+            const edited = await ctx.ui.editor(
+              `Review text block ${index + 1} from ${event.toolName} (${event.toolCallId})\nSubmit to continue; cancel to withhold the entire result.\nNon-text content requires a separate approval.`,
+              block.text,
+            );
+            if (edited === undefined || edited.length === 0) return withheldResult();
+            if (edited !== block.text) {
+              reviewedContent[index] = { ...block, text: edited };
+              changed = true;
+            }
+          }
+          const nonTextCount = event.content.filter((block) => block.type !== "text").length;
+          const choice = await ctx.ui.select(
+            `Tool result review: ${event.toolName} (${event.toolCallId})\n${nonTextCount} non-text block(s) not displayed. Allow only if you trust the source.`,
+            ["Withhold", "Allow once"],
+          );
+          if (choice !== "Allow once") return withheldResult();
+          return changed ? { content: reviewedContent, details: {}, isError: event.isError } : undefined;
+        }
 
         const original = event.content.map((block) => block.type === "text" ? block.text : "").join("\n");
         const dialogStarted = performance.now();

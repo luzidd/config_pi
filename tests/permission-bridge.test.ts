@@ -471,9 +471,9 @@ async function bridgeHarness(cwd: string, answer: string | (() => string)) {
       authorizer!(details, undefined as never, { review() {}, debug() {} } as unknown as AuthorizerLog),
     finish: async (toolCallId: string, toolName = "read", input: Record<string, unknown> = {}, parentToolCallId?: string, extras: Record<string, unknown> = {}) => {
       return handlers.get("tool_result")?.[0]?.({
-        toolCallId, toolName, input, isError: false, ...extras,
+        toolCallId, toolName, input, isError: false,
         ...(parentToolCallId ? { parentToolCallId } : {}),
-        content: [{ type: "text", text: "fixture" }],
+        content: [{ type: "text", text: "fixture" }], ...extras,
       }, context);
     },
     toolCall: (toolCallId: string, toolName: string, input: Record<string, unknown>, parentToolCallId?: string) => {
@@ -782,6 +782,32 @@ test("an unmodified review release keeps details and structured output", async (
       assert.deepEqual(edited, {
         content: [{ type: "text", text: "redacted" }], details: {}, isError: false,
       });
+    } finally {
+      harness.cleanup();
+    }
+  });
+});
+
+test("non-text results require explicit approval and preserve redacted text", async () => {
+  await withWorkspace(async (_root, cwd) => {
+    let answer = "Allow once";
+    const harness = await bridgeHarness(cwd, () => answer);
+    try {
+      const image = { type: "image", mimeType: "image/png", data: "fixture" };
+      assert.equal(await harness.finish("image", "read", {}, undefined, { content: [image] }), undefined);
+      assert.match(harness.prompts()[0] ?? "", /non-text block\(s\) not displayed/);
+      harness.setEditorAnswer("redacted");
+      const mixed = await harness.finish("mixed", "read", {}, undefined, {
+        content: [{ type: "text", text: "private" }, image], details: { private: true },
+      });
+      assert.deepEqual(mixed, { content: [{ type: "text", text: "redacted" }, image], details: {}, isError: false });
+      assert.equal(harness.editorCalls()[0]?.[1], "private");
+      answer = "Withhold";
+      const denied = await harness.finish("denied", "read", {}, undefined, { content: [image] });
+      assert.deepEqual(denied, { content: [{ type: "text", text: "[Tool result withheld by the user before model access]" }], details: {}, isError: true });
+      harness.setEditorAnswer(undefined);
+      const cancelled = await harness.finish("cancelled", "read", {}, undefined, { content: [{ type: "text", text: "private" }, image] });
+      assert.deepEqual(cancelled, denied);
     } finally {
       harness.cleanup();
     }

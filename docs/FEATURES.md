@@ -87,7 +87,9 @@ Pi must provide a strict review boundary between tool execution and the next mod
 - When a result is edited or withheld, clear structured result details as well as visible text so raw paths, output, or secrets cannot leak through metadata.
 - Releasing a result unchanged is not an edit: keep its details and structured output, so tools that declare an `outputSchema` keep machine-readable results the user accepted as written.
 - Review only results that reach the model. A nested call made by another tool (codemode script, MCP proxy dispatch) returns its result to the caller, so the container's result is the reviewed one; choosing "Approve without result review" for the nested call must cover the container id too, or the choice would affect nothing the model ever sees.
-- Non-text results that cannot be represented safely in the review editor must be withheld by default.
+- Non-text results must require explicit approval; the dialog warns that non-text content is not displayed.
+- Mixed results must present each non-empty text block for review before the non-text approval.
+- Cancelling either step must withhold the entire result.
 - For reviewed tools, runs without a supported interactive review UI must fail closed and withhold results.
 - Concurrent tool results must be queued and reviewed one at a time so dialogs do not overlap.
 - Review-handler failures must fail closed and never release the original result.

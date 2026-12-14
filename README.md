@@ -406,6 +406,9 @@ Read-like filesystem calls inside cwd are silently approved after path
 resolution; mutations and other calls require approval. Results are reviewed
 separately, except for `todo`, `edit`, `write`, or an exact-call **Approve without
 result review** decision. Pre-execution checks still apply to these exceptions.
+For results containing non-text content, review each text block first.
+Then choose whether to release the non-text content.
+The dialog does not display images; approve only when you trust their source.
 
 To skip result review for specific tools, create the machine-local file
 `~/.pi/agent/extensions/permission-bridge/config.json` (or under
