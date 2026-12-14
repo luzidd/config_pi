@@ -104,6 +104,53 @@ test("session rules remain tool-scoped and a later rule wins", () => {
   assert.equal(store.decision("fetch_content", target), "allow");
 });
 
+test("configured review exclusions match exact tools and invalid config fails closed", async () => {
+  await withWorkspace(async (root, cwd) => {
+    const config = join(root, "config.json");
+    const handlers = new Map<string, (...args: unknown[]) => unknown>();
+    const pi = {
+      on: (event: string, handler: (...args: unknown[]) => unknown) => handlers.set(event, handler),
+      events: { on: () => () => undefined },
+    } as unknown as ExtensionAPI;
+    let reviews = 0;
+    let warnings = 0;
+    const context = {
+      cwd, mode: "tui", hasUI: true,
+      ui: { editor: async () => { reviews++; return "redacted"; }, notify: () => { warnings++; } },
+    } as unknown as ExtensionContext;
+    const result = (toolName: string) => handlers.get("tool_result")?.({
+      toolCallId: toolName, toolName, input: {}, content: [{ type: "text", text: "raw" }], isError: false,
+    }, context);
+    await writeFile(config, JSON.stringify({ skipResultReview: { tools: ["read"], mcp: { servers: ["limbs"], tools: ["forgejo_create_issue"] } } }));
+    permissionBridge(pi, config);
+    await handlers.get("session_start")?.({}, context);
+    assert.equal(await result("read"), undefined);
+    assert.deepEqual(await result("read-other"), { content: [{ type: "text", text: "redacted" }], details: {}, isError: false });
+    assert.equal(reviews, 1);
+    const mcpResult = (toolName: string, input: object) => handlers.get("tool_result")?.({
+      toolCallId: "mcp-test", toolName, input, content: [{ type: "text", text: "raw" }], isError: false,
+    }, context);
+    assert.equal(await mcpResult("mcp", { server: "limbs", tool: "limbs_mcp_call" }), undefined);
+    assert.equal(await mcpResult("mcp__limbs", { tool: "run" }), undefined);
+    assert.equal(await mcpResult("mcp__limbs__run", {}), undefined);
+    assert.equal(await mcpResult("mcp", { server: "forgejo", tool: "forgejo_create_issue" }), undefined);
+    assert.equal(await mcpResult("mcp__forgejo", { tool: "create_issue" }), undefined);
+    assert.equal(await mcpResult("mcp__forgejo__create_issue", {}), undefined);
+    const reviewed = { content: [{ type: "text", text: "redacted" }], details: {}, isError: false };
+    assert.deepEqual(await mcpResult("mcp", { server: "other", tool: "run" }), reviewed);
+    assert.deepEqual(await mcpResult("mcp", { server: "other", tool: "forgejo_create_issue" }), reviewed);
+    assert.deepEqual(await mcpResult("mcp__forgejo__delete_issue", {}), reviewed);
+    assert.deepEqual(await mcpResult("mcp", { tool: "limbs_run" }), reviewed);
+    assert.deepEqual(await mcpResult("mcp", { server: "limbs", search: "run" }), reviewed);
+    assert.deepEqual(await mcpResult("codemode", { code: "x" }), reviewed);
+    assert.deepEqual(await mcpResult("mcp__limbs2__run", {}), reviewed);
+    await writeFile(config, JSON.stringify({ skipResultReview: { tools: ["read", "*"] } }));
+    await handlers.get("session_start")?.({}, context);
+    assert.deepEqual(await result("read"), { content: [{ type: "text", text: "redacted" }], details: {}, isError: false });
+    assert.equal(warnings, 1);
+  });
+});
+
 test("review bypass is scoped to approved calls and exempt tools", async () => {
   await withWorkspace(async (_root, cwd) => {
     const handlers = new Map<string, Array<(...args: unknown[]) => unknown>>();
@@ -144,7 +191,7 @@ test("review bypass is scoped to approved calls and exempt tools", async () => {
         },
       },
     } as unknown as ExtensionAPI;
-    permissionBridge(pi);
+    permissionBridge(pi, join(cwd, "missing-review-config.json"));
 
     const context = {
       cwd,
@@ -396,7 +443,7 @@ async function bridgeHarness(cwd: string, answer: string | (() => string)) {
       },
     },
   } as unknown as ExtensionAPI;
-  permissionBridge(pi);
+  permissionBridge(pi, join(cwd, "missing-review-config.json"));
 
   const context = {
     cwd,

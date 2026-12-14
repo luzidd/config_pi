@@ -348,6 +348,9 @@ times Pi's context estimate separately from `footer.cost`. The report retains th
 last 64 slow events with UTC end timestamps: footer renders ≥16ms and event-loop
 lag ≥50ms. Matching timestamps suggest correlation, not causation. Rates are
 whole-window averages; nested spans overlap and async spans include waiting.
+`review.cpu-ms` and `review.cpu-percent` measure process-wide CPU over each
+review dialog, including unrelated work; they do not isolate scrolling or editor
+rendering. Dialog averages include time spent waiting for the user.
 
 Percentiles use the most recent `recentSamples` durations; totals and maxima
 count every sample. The store lives behind `Symbol.for`, so it stays one store
@@ -402,6 +405,37 @@ Read-like filesystem calls inside cwd are silently approved after path
 resolution; mutations and other calls require approval. Results are reviewed
 separately, except for `todo`, `edit`, `write`, or an exact-call **Approve without
 result review** decision. Pre-execution checks still apply to these exceptions.
+
+To skip result review for specific tools, create the machine-local file
+`~/.pi/agent/extensions/permission-bridge/config.json` (or under
+`$PI_CODING_AGENT_DIR`):
+
+```json
+{
+  "skipResultReview": {
+    "tools": ["read", "grep"],
+    "mcp": {
+      "servers": ["limbs"],
+      "tools": ["forgejo_create_issue"]
+    }
+  }
+}
+```
+
+Names match exactly; wildcards are not supported. Run `/reload` after changes.
+The installer does not manage this file. Missing or invalid configuration adds no
+exclusions; invalid configuration produces a warning. **Excluded results are sent
+without redaction or withholding**, including non-text content and metadata. Use
+only for tools whose output you trust to reach the model. For container tools such
+as `mcp` or `codemode`, excluding the container skips review of its entire
+model-facing result, regardless of the nested tool. The `mcp` map separately
+allows explicit server dispatches and Pi-style `mcp__limbs` or
+`mcp__limbs__tool` names. Server-omitted calls, gateway discovery operations,
+and `codemode` results remain reviewed. Pi-style matching is limited to
+alphanumeric server names to avoid normalization ambiguity. MCP tool entries
+match qualified `server_tool` names on explicit server dispatches and Pi-style
+names; other tools remain reviewed. Permission checks still apply. The earlier
+top-level `mcp` format is invalid and must be moved under `skipResultReview`.
 
 See [permission policy and architecture](docs/FEATURES.md#permissions) and
 [result-review requirements](docs/FEATURES.md#tool-result-review-gate) before

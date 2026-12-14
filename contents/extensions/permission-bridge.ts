@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import { realpath } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import type {
   AuthorizerLog,
   AuthorizerVerdict,
@@ -8,7 +9,7 @@ import type {
   PermissionsService,
   PromptPermissionDetails,
 } from "@gotgenes/pi-permission-system";
-import type { ExtensionAPI, ExtensionContext, ToolResultEventResult } from "@earendil-works/pi-coding-agent";
+import { getAgentDir, type ExtensionAPI, type ExtensionContext, type ToolResultEventResult } from "@earendil-works/pi-coding-agent";
 import { perf } from "./perf-monitor.ts";
 
 const AUTHORIZER_NAME = "interactive-review";
@@ -94,7 +95,36 @@ export class SessionDecisionStore {
   }
 }
 
-export default function permissionBridge(pi: ExtensionAPI): void {
+export function loadReviewExclusions(path: string): { tools: Set<string>; servers: Set<string>; mcpTools: Set<string>; warning?: string } {
+  try {
+    const value: unknown = JSON.parse(readFileSync(path, "utf8"));
+    const root = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+    const config = root?.skipResultReview && typeof root.skipResultReview === "object" && !Array.isArray(root.skipResultReview)
+      ? root.skipResultReview as Record<string, unknown> : undefined;
+    const mcp = config?.mcp && typeof config.mcp === "object" && !Array.isArray(config.mcp)
+      ? config.mcp as Record<string, unknown> : config?.mcp === undefined ? {} : undefined;
+    const tools = config?.tools ?? [];
+    const servers = mcp?.servers ?? [];
+    const mcpTools = mcp?.tools ?? [];
+    const validNames = (names: unknown): names is string[] => Array.isArray(names) && names.every((name) =>
+      typeof name === "string" && /^[a-zA-Z0-9_-]+$/.test(name));
+    if (!config || !mcp || Object.keys(config).some((key) => key !== "tools" && key !== "mcp")
+      || Object.keys(mcp).some((key) => key !== "servers" && key !== "tools")
+      || !validNames(tools) || !validNames(servers) || !validNames(mcpTools)) {
+      return { tools: new Set(), servers: new Set(), mcpTools: new Set(), warning: "Invalid result review configuration; reviewing all non-exempt tools." };
+    }
+    return { tools: new Set(tools), servers: new Set(servers), mcpTools: new Set(mcpTools) };
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT"
+      ? { tools: new Set(), servers: new Set(), mcpTools: new Set() }
+      : { tools: new Set(), servers: new Set(), mcpTools: new Set(), warning: "Could not read result review configuration; reviewing all non-exempt tools." };
+  }
+}
+
+export default function permissionBridge(pi: ExtensionAPI, configPath = join(getAgentDir(), "extensions", "permission-bridge", "config.json")): void {
+  let excludedTools = new Set<string>();
+  let excludedServers = new Set<string>();
+  let excludedMcpTools = new Set<string>();
   const calls = new Map<string, CapturedCall>();
   const skipResultReview = new Set<string>();
   // One human decision covers every gate of the same call with the same targets.
@@ -106,6 +136,11 @@ export default function permissionBridge(pi: ExtensionAPI): void {
 
   pi.on("session_start", (_event, ctx) => {
     context = ctx;
+    const config = loadReviewExclusions(configPath);
+    excludedTools = config.tools;
+    excludedServers = config.servers;
+    excludedMcpTools = config.mcpTools;
+    if (config.warning) ctx.ui.notify(config.warning, "warning");
   });
 
   pi.on("before_agent_start", (event) => {
@@ -257,9 +292,23 @@ export default function permissionBridge(pi: ExtensionAPI): void {
     calls.delete(event.toolCallId);
     approvedCalls.delete(event.toolCallId);
     const skipReview = skipResultReview.delete(event.toolCallId);
+    const input = asRecord(event.input);
+    const serverAllowed = event.toolName === "mcp" && isMcpToolDispatch(input)
+      && typeof input?.server === "string" && excludedServers.has(input.server);
+    const nativeAllowed = [...excludedServers].some((server) =>
+      /^[a-zA-Z0-9]+$/.test(server) && (event.toolName === `mcp__${server}` || event.toolName.startsWith(`mcp__${server}__`)));
+    const mcpToolAllowed = event.toolName === "mcp" && isMcpToolDispatch(input)
+      && typeof input?.server === "string" && typeof input.tool === "string"
+      && input.tool.startsWith(`${input.server}_`) && excludedMcpTools.has(input.tool);
+    const nativeTool = /^mcp__([a-zA-Z0-9]+)__(.+)$/.exec(event.toolName);
+    const namespace = /^mcp__([a-zA-Z0-9]+)$/.exec(event.toolName);
+    const namespaceTool = namespace && typeof input?.tool === "string"
+      ? input.tool.startsWith(`${namespace[1]}_`) ? input.tool : `${namespace[1]}_${input.tool}` : undefined;
+    const nativeToolAllowed = (nativeTool !== null && excludedMcpTools.has(`${nativeTool[1]}_${nativeTool[2]}`))
+      || (namespaceTool !== undefined && excludedMcpTools.has(namespaceTool));
     // Todo summaries need details.phases for compaction/reload; edit/write
     // results follow an already authorized file mutation.
-    if (skipReview || event.toolName === "todo" || event.toolName === "edit" || event.toolName === "write") return undefined;
+    if (skipReview || serverAllowed || nativeAllowed || mcpToolAllowed || nativeToolAllowed || excludedTools.has(event.toolName) || event.toolName === "todo" || event.toolName === "edit" || event.toolName === "write") return undefined;
     // A nested call is plumbing: its result goes back to the calling tool, not
     // to the model. The container's result is the model-facing one, so it is
     // reviewed instead, and the skip choice is recorded for that id as well.
@@ -281,11 +330,18 @@ export default function permissionBridge(pi: ExtensionAPI): void {
 
         const original = event.content.map((block) => block.type === "text" ? block.text : "").join("\n");
         const dialogStarted = performance.now();
+        const cpuStarted = process.cpuUsage();
         const edited = await ctx.ui.editor(
           formatToolResultReviewPrompt(event.toolName, event.toolCallId, event.input, original),
           original,
         );
-        recorder.add("review.dialog", performance.now() - dialogStarted);
+        const dialogMs = performance.now() - dialogStarted;
+        const cpu = process.cpuUsage(cpuStarted);
+        const cpuMs = (cpu.user + cpu.system) / 1000;
+        recorder.add("review.dialog", dialogMs);
+        // Process-wide CPU includes other work while the dialog is open.
+        recorder.gauge("review.cpu-ms", cpuMs);
+        recorder.gauge("review.cpu-percent", dialogMs > 0 ? 100 * cpuMs / dialogMs : 0);
         recorder.gauge("review.result-chars", original.length);
         if (edited === undefined || edited.length === 0) return withheldResult();
         // Cancel with the text unchanged would erase details and structured

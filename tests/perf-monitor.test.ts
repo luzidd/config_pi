@@ -320,6 +320,8 @@ test("the result review records queue wait and dialog time", async () => {
     assert.equal(store().counters.get("review.opened"), 1);
     assert.equal(store().spans.get("review.queue-wait")?.count, 1);
     assert.equal(store().spans.get("review.dialog")?.count, 1);
+    assert.ok((store().gauges.get("review.cpu-ms")?.last ?? -1) >= 0);
+    assert.ok((store().gauges.get("review.cpu-percent")?.last ?? -1) >= 0);
     assert.equal(store().gauges.get("review.result-chars")?.last, 3);
   } finally {
     resetPerf();
