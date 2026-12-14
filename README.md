@@ -117,8 +117,9 @@ Resumed sessions keep their selections; forks/clones inherit the parent's saved
 state and then change independently. New files appear disabled at the end.
 Missing enabled files produce warnings; malformed configuration is reported,
 not overwritten. Session state is machine-local and is not installed or synced.
-The repository defaults enable ADHD and the nine working-rule appends for new
-sessions. Each working-rule section is a separate file, in its original order.
+The repository enables the configured system appends by default for new sessions.
+The original `adhd.md` remains available but disabled.
+Each working-rule section is a separate file, in its original order.
 
 ## MCP servers
 

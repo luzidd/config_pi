@@ -1,6 +1,7 @@
 {
   "appends": [
-    { "file": "adhd.md", "enabled": true },
+    { "file": "adhd.md", "enabled": false },
+    { "file": "adhd-ste.md", "enabled": true },
     { "file": "existing-project-conventions.md", "enabled": true },
     { "file": "task-completion.md", "enabled": true },
     { "file": "maintain-momentum.md", "enabled": true },
@@ -9,6 +10,7 @@
     { "file": "review-beyond-the-immediate-change.md", "enabled": true },
     { "file": "check-failed-tool-calls.md", "enabled": true },
     { "file": "format-tool-calls.md", "enabled": true },
-    { "file": "no-temporary-workarounds.md", "enabled": true }
+    { "file": "no-temporary-workarounds.md", "enabled": true },
+    { "file": "prose-formatting.md", "enabled": true }
   ]
 }
